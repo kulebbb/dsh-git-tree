@@ -29,7 +29,7 @@ function responseOf(res) {
 }
 
 /** Mount the plugin with stubbed registry/profile facts and return the route handlers. */
-function makeContext({ fetchImpl, admit, workspaces, sessions, profileDir, profileContext, readSpec, now } = {}) {
+function makeContext({ fetchImpl, admit, workspaces, sessions, workingDirectory, profileDir, profileContext, readSpec, now, packageDir } = {}) {
   const handlers = {};
   const ctx = {
     webServer: {
@@ -44,6 +44,7 @@ function makeContext({ fetchImpl, admit, workspaces, sessions, profileDir, profi
       list: () => workspaces ?? []
     },
     get(name) {
+      if (name === "workingDirectory") return workingDirectory;
       if (name === "sessions") return sessions;
       if (name === "profileContext") return profileContext ?? (profileDir === undefined ? undefined : { dir: profileDir });
       return undefined;
@@ -52,7 +53,8 @@ function makeContext({ fetchImpl, admit, workspaces, sessions, profileDir, profi
   apply(ctx, {}, {
     ...(fetchImpl === undefined ? {} : { fetchImpl }),
     ...(readSpec === undefined ? {} : { readSpec }),
-    ...(now === undefined ? {} : { now })
+    ...(now === undefined ? {} : { now }),
+    ...(packageDir === undefined ? {} : { packageDir })
   });
   return { handlers };
 }
@@ -241,6 +243,29 @@ test("routes: host admission rejection is returned before the handler runs", asy
   }
 });
 
+test("routes: the host-admitted peer is final and is not re-admitted", async () => {
+  // DSH 0.2.2+ admits named routes itself and passes the Peer as the handler's
+  // last argument. The request carries no cookie of its own, so a second
+  // admit(req) returns 401 — which is exactly the bug this pins down.
+  const root = mkdtempSync(join(tmpdir(), "gt-index-"));
+  try {
+    const { handlers } = workspaceContext(root, {
+      admit: () => ({ rejection: 401 })
+    });
+    const peer = { id: "peer-1", principal: { kind: "owner" } };
+    const graph = fakeRes();
+    await handlers[GRAPH_ROUTE]({ url: graphUrl(), method: "GET" }, graph, peer);
+    assert.equal(graph.calls[0][1], 200);
+    assert.equal(responseOf(graph).error.code, "not-a-git-repo");
+    const status = fakeRes();
+    await handlers[UPDATE_STATUS_ROUTE]({ url: UPDATE_STATUS_ROUTE, method: "GET" }, status, peer);
+    assert.equal(status.calls[0][1], 200);
+    assert.equal(responseOf(status).ok, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("graph route: rejects a cwd the host did not bind to this session", async () => {
   const root = mkdtempSync(join(tmpdir(), "gt-index-"));
   try {
@@ -349,4 +374,77 @@ test("graph route: session header cwd is the root when the registry has no membe
     rmSync(root, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
   }
+});
+
+test("graph route: ctx.workingDirectory decides the root and wins over the registry", async () => {
+  const root = mkdtempSync(join(tmpdir(), "gt-index-"));
+  const stale = mkdtempSync(join(tmpdir(), "gt-index-"));
+  try {
+    // The registry still records a stale path; a session whose directory moved
+    // must follow ctx.workingDirectory, not the record.
+    const { handlers } = makeContext({
+      fetchImpl: okFetch,
+      workspaces: [{ path: stale, sessionIds: [SESSION] }],
+      sessions: { get: (id) => (id === SESSION ? { id: SESSION } : undefined) },
+      workingDirectory: { get: () => root }
+    });
+    const allowed = fakeRes();
+    await handlers[GRAPH_ROUTE]({ url: graphUrl(), method: "GET" }, allowed);
+    assert.equal(allowed.calls[0][1], 200);
+    assert.equal(responseOf(allowed).error.code, "not-a-git-repo", "root came from workingDirectory");
+    const denied = fakeRes();
+    await handlers[GRAPH_ROUTE]({ url: graphUrl({ cwd: stale }), method: "GET" }, denied);
+    assert.equal(denied.calls[0][1], 400);
+    assert.equal(responseOf(denied).error.code, "invalid-cwd");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(stale, { recursive: true, force: true });
+  }
+});
+
+test("graph route: an empty workingDirectory answer falls back to the registry", async () => {
+  const root = mkdtempSync(join(tmpdir(), "gt-index-"));
+  try {
+    const { handlers } = makeContext({
+      fetchImpl: okFetch,
+      workspaces: [{ path: root, sessionIds: [SESSION] }],
+      sessions: { get: (id) => (id === SESSION ? { id: SESSION } : undefined) },
+      workingDirectory: { get: () => "" }
+    });
+    const res = fakeRes();
+    await handlers[GRAPH_ROUTE]({ url: graphUrl(), method: "GET" }, res);
+    assert.equal(res.calls[0][1], 200);
+    assert.equal(responseOf(res).error.code, "not-a-git-repo");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("GET status: the profile is found from the installed package path, not profileContext", async () => {
+  const profile = mkdtempSync(join(tmpdir(), "gt-profile-"));
+  try {
+    writeFileSync(join(profile, "package.json"), JSON.stringify({ dependencies: { "@kulebbb/dsh-git-tree": "0.7.4" } }));
+    // profileContext no longer carries `dir` on DSH 0.2.2+; only the install
+    // location can name the profile that loads this copy.
+    const packageDir = new URL(`file://${join(profile, "node_modules", "@kulebbb", "dsh-git-tree", "lib", "index.js")}`);
+    const { handlers } = makeContext({ fetchImpl: okFetch, packageDir, readSpec: undefined });
+    const body = await statusOf(handlers);
+    assert.equal(body.current, manifest.version);
+    assert.equal(body.installSource, "registry");
+    assert.equal(body.canUpdate, true);
+  } finally {
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test("GET status: a link: install is not mistaken for the profile that hosts it", async () => {
+  // Where lib/ sits outside node_modules, the path names no profile and the
+  // status still has to answer instead of guessing one.
+  const { handlers } = makeContext({
+    fetchImpl: okFetch,
+    packageDir: new URL("../lib/index.js", import.meta.url)
+  });
+  const body = await statusOf(handlers);
+  assert.equal(typeof body.installSource, "string");
+  assert.equal(body.latest, "9.9.9");
 });

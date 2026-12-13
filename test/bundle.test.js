@@ -34,6 +34,15 @@ test("manifest: ships every installed resource", () => {
   assert.equal(statSync(new URL("../lib/client.js", import.meta.url)).isFile(), true);
 });
 
+test("manifest: engines.dsh names the DSH release this build was adapted to", () => {
+  // The running host refuses a plugin whose engines.dsh rejects it. The range
+  // must keep the prerelease suffix it was validated against, or the very
+  // release we support would be excluded (^0.3.0 does not accept 0.3.0-rc.1).
+  const range = manifest.engines?.dsh;
+  assert.equal(typeof range, "string");
+  assert.match(range, /^\^0\.3\.0-rc\.1$/, "engines.dsh must mirror the adapted release");
+});
+
 test("locale: display metadata for the plugin page", () => {
   for (const lang of ["en", "zh"]) {
     const dict = JSON.parse(read(`locale/${lang}.json`));

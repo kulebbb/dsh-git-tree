@@ -1,6 +1,6 @@
 {
   "name": "@kulebbb/dsh-git-tree",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Visual git commit/branch graph as a right-sidebar tab in DSH Desktop",
   "type": "module",
   "main": "lib/index.js",
@@ -28,6 +28,9 @@
   "icon": "./icon.svg",
   "publishConfig": {
     "access": "public"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
   },
   "dsh": {
     "bundle": {

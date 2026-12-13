@@ -6,7 +6,7 @@ A right-sidebar plugin for the DSH desktop app (DeepSeek Harness.app): it draws 
 
 You do not need to pick a project: the panel follows the session's working directory, and switching sessions switches projects. Each session's right-sidebar layout is independent (if you opened it in a session, it appears in that session).
 
-> **Platform support**: from **v0.7.0** onward this plugin supports the **DSH desktop app** only, and no longer supports `dsh web`. You need a DSH version that has the right sidebar (0.2.x).
+> **Platform support**: from **v0.7.0** onward this plugin supports the **DSH desktop app** only, and no longer supports `dsh web`. From **v0.7.4** the package declares `engines.dsh: ^0.3.0-rc.1`; use 0.7.3 for older DSH releases.
 >
 > This plugin is community-maintained and is not an official DeepSeek component.
 
@@ -61,7 +61,7 @@ Opening the Git panel **checks npm on demand** (the first open triggers it; a su
 
 ## Upgrading from older versions
 
-To upgrade from v0.4.0 (a hand-edited `cordis.patch.yml` in the profile), delete the old `insert git-tree` row before installing 0.7.3 from the Plugins page — otherwise the same id comes from two layers. v0.5.0 / 0.6.0 only need a reinstall. If it was installed in a `dsh web` profile, remove it from 0.7.0 onward (`pnpm remove`, and clean the patch or `dsh.profile.bundles` according to how it was installed). Do not click the Update button that shipped with v0.4.0. Step-by-step notes, including the YAML to delete, are in [docs/upgrade.en.md](https://github.com/kulebbb/dsh-git-tree/blob/main/docs/upgrade.en.md).
+To upgrade from v0.4.0 (a hand-edited `cordis.patch.yml` in the profile), delete the old `insert git-tree` row before installing 0.7.4 from the Plugins page — otherwise the same id comes from two layers. v0.5.0 / 0.6.0 only need a reinstall. If it was installed in a `dsh web` profile, remove it from 0.7.0 onward (`pnpm remove`, and clean the patch or `dsh.profile.bundles` according to how it was installed). Do not click the Update button that shipped with v0.4.0. Step-by-step notes, including the YAML to delete, are in [docs/upgrade.en.md](https://github.com/kulebbb/dsh-git-tree/blob/main/docs/upgrade.en.md).
 
 ## 🤖 One-shot install for agents
 
@@ -115,7 +115,7 @@ You are an installation assistant. Install the DSH (DeepSeek Harness) desktop pl
 
 ## Security
 
-Graph runs git only inside the workspace the host records for the current session. The root is the `path` of the `ctx.workspaceRegistry.list()` record whose `sessionIds` include that session. When the registry has no such membership, the fallback is `ctx.sessions.get(sessionId).header.cwd`. Both `cwd` and the root are passed through `realpath`. The result must equal the root or sit under it, using a path-boundary check so `/a/b` does not admit `/a/bc`. A path that is outside, missing, or that escapes through `..` or a symlink returns `400` + `invalid-cwd`. Keep the web server bound to the loopback address (default `127.0.0.1`); do not expose it to the network with `--host 0.0.0.0`.
+Graph runs git only inside the workspace the host records for the current session. The root comes from `ctx.workingDirectory.get(session)` first (so it follows a session that changes directory mid-session), then from the `path` of the `ctx.workspaceRegistry.list()` record whose `sessionIds` include that session, and finally from `ctx.sessions.get(sessionId).header.cwd`. Both `cwd` and the root are passed through `realpath`. The result must equal the root or sit under it, using a path-boundary check so `/a/b` does not admit `/a/bc`. A path that is outside, missing, or that escapes through `..` or a symlink returns `400` + `invalid-cwd`. Keep the web server bound to the loopback address (default `127.0.0.1`); do not expose it to the network with `--host 0.0.0.0`.
 
 ## Structure
 

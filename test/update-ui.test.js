@@ -123,6 +123,31 @@ test("updateView: up to date hides every action", () => {
   assert.deepEqual(view.actions, []);
 });
 
+test("updateView: a local build ahead of the registry is not called up to date", () => {
+  // Present during development: the linked copy is 0.7.4 while npm still has
+  // 0.7.3, so `newer` is false — but saying "up to date" hides which side is
+  // newer. The copy must name both versions instead.
+  const view = updateView({ ...base, current: "0.7.4", latest: "0.7.3", newer: false, canUpdate: false, installSource: "local" });
+  assert.equal(view.stateKey, "update.library");
+  assert.equal(view.noteKey, "update.noteLibrary");
+  assert.deepEqual(view.noteParams, { current: "0.7.4", latest: "0.7.3" });
+  assert.deepEqual(view.actions, []);
+});
+
+test("updateView: equal versions stay up to date", () => {
+  const view = updateView({ ...base, current: "0.7.3", latest: "0.7.3", newer: false, canUpdate: false });
+  assert.equal(view.stateKey, "update.upToDate");
+});
+
+test("updateView: both new states have copy in every shipped dictionary", () => {
+  for (const [lang, dict] of Object.entries(dictionaries)) {
+    for (const key of ["update.library", "update.noteLibrary"]) {
+      assert.equal(typeof dict[key], "string", `${lang} ${key}`);
+      assert.ok(dict[key].length > 0, `${lang} ${key} is empty`);
+    }
+  }
+});
+
 test("updateView: a failed registry check wins over an older latest", () => {
   const view = updateView({ ...base, latest: null, newer: false, canUpdate: false, checkError: "registry unreachable" });
   assert.equal(view.tone, "error");

@@ -14,7 +14,7 @@ To keep editing local code, temporarily switch to a `link:` install, then publis
 
 ## Upgrading from older versions
 
-- **v0.4.0 (the hand-edited patch install)**: delete the old `insert` row first, then install 0.7.3 from the "Plugins" page. Otherwise the same id will have two sources (one from the profile patch and one from the bundle): startup will not fail, but enable/disable on the Plugins page will be attributed to the wrong layer, and uninstall may report that "the bundle is in use".
+- **v0.4.0 (the hand-edited patch install)**: delete the old `insert` row first, then install 0.7.4 from the "Plugins" page. Otherwise the same id will have two sources (one from the profile patch and one from the bundle): startup will not fail, but enable/disable on the Plugins page will be attributed to the wrong layer, and uninstall may report that "the bundle is in use".
 
   ```yaml
   # ~/.dsh/profiles/desktop/cordis.patch.yml — delete this block
@@ -28,3 +28,13 @@ To keep editing local code, temporarily switch to a `link:` install, then publis
 - **v0.5.0 / 0.6.0**: a normal reinstall from the "Plugins" page is enough; no extra manual steps.
 - **Previously installed in a `dsh web` profile**: Web is no longer supported from 0.7.0. Remove this plugin from that profile with `pnpm remove @kulebbb/dsh-git-tree`; if it was originally installed the v0.4.0 way, also delete the `insert git-tree` block in that profile's `cordis.patch.yml`; if it was installed as a v0.5.0+ bundle, remove the package name from the `dsh.profile.bundles` list.
 - The "Update" button that shipped with v0.4.0 only installs the new version as a regular dependency and does not write `dsh.profile.bundles` — follow this section to upgrade, and do not click the old Update button.
+
+## DSH 0.3.0-rc.1 (this plugin from 0.7.4)
+
+0.7.3 and earlier still load on DSH 0.3.0-rc.1 (the panel, graph, search and refresh all work) with two degradations, which 0.7.4 fixes along with a version declaration:
+
+- **The status bar's version entry no longer recognises the install source**: DSH 0.2.2 removed `ctx.profileContext.dir`, so the old code could read no profile directory, reported the install source as unknown and never offered "Update". 0.7.4 derives the profile from this package's own install path (`<profile>/node_modules/@kulebbb/dsh-git-tree`), so npm installs show the version entry again.
+- **The session directory follows `ctx.workingDirectory`**: after a session changes directory, the old code still ran git in the workspace registry's stale path. 0.7.4 asks the host service first and only falls back to the workspace registry and the session header.
+- **New `engines.dsh`: `^0.3.0-rc.1`**. DSH refuses to load this plugin on a runtime outside that range instead of running against unknown differences; use 0.7.3 for older DSH releases.
+
+Upgrade as usual: update to 0.7.4 on the "Plugins" page (or reinstall for GitHub and `link:` installs), then restart the app.
