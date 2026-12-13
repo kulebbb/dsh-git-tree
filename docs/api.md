@@ -29,7 +29,7 @@ payload 结构：`commits[].body`（提交正文，可能为空字符串）、`c
 `GET /git-tree/update/status` → `{ok, current, latest, newer, installSource, gitPinned, canUpdate, checkedAt, stale, checkError, checkErrorCode}`：
 
 - `latest` 为 `null` 表示检查失败/离线；`newer` 表示 registry 版本确实高于当前版本。
-- `installSource` ∈ `registry | git | local | unknown`，由宿主读 profile 的 `package.json` 判定；读不到时为 `unknown`。`gitPinned` 仅对 Git 来源有意义：spec 锁定了完整 40 位提交时为 `true`（这类安装可在插件页「发现」页更新）。
+- `installSource` ∈ `registry | git | local | unknown`，由插件读 profile 的 `package.json` 判定；profile 目录取自本包自身的安装位置（`<profile>/node_modules/@kulebbb/dsh-git-tree`），`link:` 安装时回退到 `DSH_PROFILE_DIR` / `DSH_PROFILE` 环境变量，都取不到时为 `unknown`。`gitPinned` 仅对 Git 来源有意义：spec 锁定了完整 40 位提交时为 `true`（这类安装可在插件页「发现」页更新）。
 - `canUpdate` 只有在「npm 同名安装 + `newer` + 最新版是正式版、声明了 `dsh.bundle` 且未被弃用」时才为 `true`；它是面板显示「去更新」的唯一依据。
 - `checkError` 非 `null` 表示检查失败，或最新版不可安装（此时 `latest` 有值、`canUpdate` 为 `false`）；`checkErrorCode` ∈ `registry | local-version | not-installable | internal | null`，供界面区分「网络失败」「读不到本地版本」等情况。
 - 刷新失败时会保留上一次成功结果并置 `stale: true`，避免一次网络抖动把更新入口抹掉。

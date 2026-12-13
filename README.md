@@ -6,7 +6,7 @@ DSH 桌面端（DeepSeek Harness.app）右侧栏插件：在右侧栏的标签�
 
 项目不需要选择：面板直接跟随会话的工作目录，切换会话即切换项目；每个会话的右侧栏布局相互独立（在哪个会话打开过，就在哪个会话里出现）。
 
-> **平台支持**：自 **v0.7.0** 起只支持 **DSH 桌面端**，不再支持 `dsh web`。需要带右侧栏的 DSH 版本（0.2.x）。
+> **平台支持**：自 **v0.7.0** 起只支持 **DSH 桌面端**，不再支持 `dsh web`；v0.7.4 起声明 `engines.dsh: ^0.3.0-rc.1`，装到更旧的 DSH 上请用 0.7.3。
 >
 > 本插件由社区维护，不是 DeepSeek 官方组件。
 
@@ -115,7 +115,7 @@ You are an installation assistant. Install the DSH (DeepSeek Harness) desktop pl
 
 ## 安全说明
 
-graph 只在宿主记录的当前会话工作区内执行 git：工作区根来自 `ctx.workspaceRegistry.list()` 中包含该会话的记录的 `path`；注册表没有这条会话时，回退到 `ctx.sessions.get(sessionId).header.cwd`。`cwd` 与工作区根都会做 `realpath`，结果必须等于根或位于其下（按路径边界判断，`/a/b` 不会误放行 `/a/bc`）。越界、目录不存在，或经 `..` / 符号链接逃出工作区，返回 `400` + `invalid-cwd`。请保持 web server 绑定在回环地址（默认 `127.0.0.1`）；不要用 `--host 0.0.0.0` 暴露到网络。
+graph 只在宿主记录的当前会话工作区内执行 git：工作区根优先取 `ctx.workingDirectory.get(session)`（会话中途切换目录后也跟得上），其次取 `ctx.workspaceRegistry.list()` 中包含该会话的记录的 `path`，都没有时回退到 `ctx.sessions.get(sessionId).header.cwd`。`cwd` 与工作区根都会做 `realpath`，结果必须等于根或位于其下（按路径边界判断，`/a/b` 不会误放行 `/a/bc`）。越界、目录不存在，或经 `..` / 符号链接逃出工作区，返回 `400` + `invalid-cwd`。请保持 web server 绑定在回环地址（默认 `127.0.0.1`）；不要用 `--host 0.0.0.0` 暴露到网络。
 
 ## 结构
 
